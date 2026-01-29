@@ -66,14 +66,39 @@ const SmartClassification = () => {
     setPassportData(null);
     setMode('SEARCH');
     
-    const preds = await searchHsCodesSemantic(q);
-    setResults(preds);
-    
-    // Store the search in the database
     try {
-      await storeHsCodeSearch(q, preds.length);
+      // Use backend API instead of direct Gemini call
+      const response = await fetch(`http://127.0.0.1:8000/api/search-hs-codes/?q=${encodeURIComponent(q)}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Search failed');
+      }
+      
+      const preds = await response.json();
+      setResults(preds);
+      
+      // Store the search in the database
+      try {
+        await storeHsCodeSearch(q, preds.length);
+      } catch (error) {
+        console.error('Error storing HS code search:', error);
+      }
     } catch (error) {
-      console.error('Error storing HS code search:', error);
+      console.error('Search error:', error);
+      // Fallback to Gemini if backend fails
+      const preds = await searchHsCodesSemantic(q);
+      setResults(preds);
+      
+      try {
+        await storeHsCodeSearch(q, preds.length);
+      } catch (storeError) {
+        console.error('Error storing HS code search:', storeError);
+      }
     }
     
     setIsSearching(false);

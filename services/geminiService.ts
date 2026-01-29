@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { HsCodePrediction, PriceRiskAnalysis, DeclarationData, ValidationIssue, TradeRouteOption, HsCodePassport, DecisionTreeQuestion, ProductItem, IncotermRecommendation, AuditResult } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
 // Helper to extract source URLs from grounding metadata
 const extractSources = (candidate: any) => {
@@ -29,7 +29,7 @@ export const fileToGenerativePart = async (file: File): Promise<{ inlineData: { 
 };
 
 export const askGeneralAssistant = async (history: { role: string; content: string }[], message: string): Promise<string> => {
-  if (!process.env.GEMINI_API_KEY) return "AI xizmati vaqtincha mavjud emas.";
+  if (!ai) return "AI xizmati vaqtincha mavjud emas.";
   try {
     const chatHistory = history.map(msg => ({
        role: msg.role === 'ai' ? 'model' : 'user',
@@ -47,7 +47,7 @@ export const askGeneralAssistant = async (history: { role: string; content: stri
 };
 
 export const analyzeProductImage = async (base64Data: string, mimeType: string): Promise<Partial<ProductItem>> => {
-    if (!process.env.GEMINI_API_KEY) return { name: "Noma'lum mahsulot" };
+    if (!ai) return { name: "Noma'lum mahsulot" };
     try {
         const response = await ai.models.generateContent({
             model: 'gemini-3-flash-preview',
@@ -86,7 +86,7 @@ export const analyzeTemplateLayout = async (imageBase64: string): Promise<any> =
         signatureSeller: { x: 100, y: 900, w: 200 },
         signatureBuyer: { x: 500, y: 900, w: 200 }
     };
-    if (!process.env.GEMINI_API_KEY) return defaultLayout;
+    if (!ai) return defaultLayout;
     try {
         const cleanBase64 = imageBase64.replace(/^data:image\/(png|jpeg|jpg);base64,/, "");
         const response = await ai.models.generateContent({
@@ -116,14 +116,28 @@ export const analyzeTemplateLayout = async (imageBase64: string): Promise<any> =
 
 // Fixed return type to Promise<HsCodePrediction[]>
 export const searchHsCodesSemantic = async (query: string): Promise<HsCodePrediction[]> => {
-  if (!process.env.GEMINI_API_KEY) return [];
+  if (!ai) {
+    // Return mock results when no API key is available
+    return [
+      {
+        code: "9999999999",
+        description: "General merchandise - no API key",
+        descriptionRu: "Общие товары - нет ключа API",
+        confidence: 50,
+        reasoning: "Backend should handle search, this is fallback only",
+        sources: []
+      }
+    ];
+  }
+  
   try {
     // We create a new instance to ensure latest key from selection dialog is used
     const sessionAi = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     
     const response = await sessionAi.models.generateContent({
       model: 'gemini-3-pro-preview',
-      contents: `Rol: Butunjahon Bojxona Eksperti. Vazifa: "${query}" uchun eng aniq 10 xonali TIF TN kodlarini topish. 
+      contents: `"${query}" uchun eng aniq 10 xonali TIF TN kodlarini topish. 
+      Internetdan Butunjahon Bojxona Eksperti. Vazifa: "${query}" uchun eng aniq 10 xonali TIF TN kodlarini topish. 
       Internetdan Butunjahon Bojxona Tashkiloti (WCO), Yevropa Ittifoqi TARIC bazasi va O'zbekiston Bojxona stavkalarini tekshiring. 
       Natijani JSON formatida qaytaring: [{code, description, descriptionRu, confidence, reasoning}].`,
       config: {
@@ -178,7 +192,7 @@ export const searchHsCodesSemantic = async (query: string): Promise<HsCodePredic
 };
 
 export const getHsCodeDetails = async (code: string): Promise<HsCodePassport | null> => {
-  if (!process.env.GEMINI_API_KEY) return null;
+  if (!ai) return null;
   try {
     const sessionAi = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const response = await sessionAi.models.generateContent({
@@ -247,7 +261,7 @@ export const getHsCodeDetails = async (code: string): Promise<HsCodePassport | n
 
 // Added missing extractDocumentData function
 export const extractDocumentData = async (base64Data: string, mimeType: string): Promise<Partial<DeclarationData>> => {
-    if (!process.env.GEMINI_API_KEY) return {};
+    if (!ai) return {};
     try {
         const response = await ai.models.generateContent({
             model: 'gemini-3-flash-preview',
@@ -275,7 +289,7 @@ export const extractDocumentData = async (base64Data: string, mimeType: string):
 
 // Added missing performArInspection function
 export const performArInspection = async (base64Data: string, mimeType: string, expectedCount: number): Promise<any> => {
-    if (!process.env.GEMINI_API_KEY) return { status: 'ERROR', actualCount: 0, issues: ["API key missing"] };
+    if (!ai) return { status: 'ERROR', actualCount: 0, issues: ["API key missing"] };
     try {
         const response = await ai.models.generateContent({
             model: 'gemini-3-flash-preview',
@@ -302,7 +316,7 @@ export const performArInspection = async (base64Data: string, mimeType: string, 
 };
 
 export const auditDeclaration = async (data: DeclarationData): Promise<AuditResult> => {
-  if (!process.env.GEMINI_API_KEY) return { score: 0, riskLevel: 'HIGH', summary: "Audit error", issues: [] };
+  if (!ai) return { score: 0, riskLevel: 'HIGH', summary: "Audit error", issues: [] };
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
@@ -325,7 +339,7 @@ export const auditDeclaration = async (data: DeclarationData): Promise<AuditResu
 };
 
 export const generateAppealLetter = async (product: string, declaredPrice: number, customsPrice: number): Promise<string> => {
-  if (!process.env.GEMINI_API_KEY) return "Error";
+  if (!ai) return "Error";
   try {
     const response = await ai.models.generateContent({
        model: 'gemini-3-pro-preview',
@@ -338,7 +352,7 @@ export const generateAppealLetter = async (product: string, declaredPrice: numbe
 };
 
 export const detectChatIntent = async (message: string): Promise<any> => {
-  if (!process.env.GEMINI_API_KEY) return { intent: 'UNKNOWN' };
+  if (!ai) return { intent: 'UNKNOWN' };
   try {
      const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
@@ -350,7 +364,7 @@ export const detectChatIntent = async (message: string): Promise<any> => {
      // Try to extract JSON from the response, which might include additional text
      const jsonStart = rawText.indexOf('{');
      const jsonEnd = rawText.lastIndexOf('}') + 1;
-     if (jsonStart !== -1 && jsonEnd !== 0) {
+     if (jsonStart !== -1 && jsonEnd > 0) {
        rawText = rawText.substring(jsonStart, jsonEnd);
      }
      
@@ -359,7 +373,7 @@ export const detectChatIntent = async (message: string): Promise<any> => {
 };
 
 export const generateDecisionTreeQuestions = async (productName: string): Promise<DecisionTreeQuestion[]> => {
-  if (!process.env.GEMINI_API_KEY) return [];
+  if (!ai) return [];
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -371,7 +385,7 @@ export const generateDecisionTreeQuestions = async (productName: string): Promis
     // Try to extract JSON from the response, which might include additional text
     const jsonStart = rawText.indexOf('[');
     const jsonEnd = rawText.lastIndexOf(']') + 1;
-    if (jsonStart !== -1 && jsonEnd !== 0) {
+    if (jsonStart !== -1 && jsonEnd > 0) {
       rawText = rawText.substring(jsonStart, jsonEnd);
     }
     
@@ -389,7 +403,7 @@ export const generateDecisionTreeQuestions = async (productName: string): Promis
 };
 
 export const getIncotermsAdvice = async (scenario: string): Promise<IncotermRecommendation | null> => {
-  if (!process.env.GEMINI_API_KEY) return null;
+  if (!ai) return null;
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -401,7 +415,7 @@ export const getIncotermsAdvice = async (scenario: string): Promise<IncotermReco
     // Try to extract JSON from the response, which might include additional text
     const jsonStart = rawText.indexOf('{');
     const jsonEnd = rawText.lastIndexOf('}') + 1;
-    if (jsonStart !== -1 && jsonEnd !== 0) {
+    if (jsonStart !== -1 && jsonEnd > 0) {
       rawText = rawText.substring(jsonStart, jsonEnd);
     }
     
